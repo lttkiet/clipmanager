@@ -4,7 +4,6 @@
 #include "../db/Database.h"
 #include "../ui/HistoryWindow.h"
 #include "../ui/SettingsDialog.h"
-#include "../util/AppPaths.h"
 
 #include <QAction>
 #include <QApplication>
@@ -16,7 +15,7 @@ TrayController::TrayController(Database *db, ClipboardMonitor *monitor, HistoryW
     : QObject(parent)
     , m_db(db)
 {
-    m_tray = new QSystemTrayIcon(QIcon(AppPaths::resource(QStringLiteral(":/app-icon"))), this);
+    m_tray = new QSystemTrayIcon(QIcon(QStringLiteral(":/app-icon.svg")), this);
     m_tray->setToolTip(QStringLiteral("ClipManager"));
 
     m_menu = new QMenu;

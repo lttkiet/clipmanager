@@ -52,7 +52,7 @@ set(CLIPMANAGER_APP_HEADERS
     src/util/NativeKeyMapping.h
 )
 
-qt_add_executable(clipmanager ${CLIPMANAGER_APP_SOURCES})
+qt_add_executable(clipmanager WIN32 ${CLIPMANAGER_APP_SOURCES})
 target_link_libraries(clipmanager PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Sql Qt6::Svg)
 
 if(WIN32)

@@ -14,11 +14,12 @@
 #include <QMessageBox>
 #include <QMimeData>
 #include <QScreen>
+#include <QTimer>
 #include <QUrl>
 #include <QVBoxLayout>
 
 HistoryWindow::HistoryWindow(Database *db, int maxItems, QWidget *parent)
-    : QWidget(parent, Qt::FramelessWindowHint | Qt::Tool | Qt::WindowStaysOnTopHint)
+    : QWidget(parent, Qt::Popup | Qt::FramelessWindowHint)
     , m_db(db)
 {
     Q_UNUSED(maxItems);
@@ -36,6 +37,7 @@ void HistoryWindow::buildUi()
     m_search = new QLineEdit(this);
     m_search->setPlaceholderText(QStringLiteral("Search history\u2026"));
     m_search->setClearButtonEnabled(true);
+    m_search->installEventFilter(this);
     root->addWidget(m_search);
 
     m_model = new HistoryModel(this);
@@ -48,6 +50,7 @@ void HistoryWindow::buildUi()
     m_list->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
     m_list->setUniformItemSizes(true);
     m_list->setTextElideMode(Qt::ElideMiddle);
+    m_list->installEventFilter(this);
     root->addWidget(m_list, 1);
 
     connect(m_search, &QLineEdit::textChanged, this, &HistoryWindow::onSearchChanged);
@@ -134,6 +137,42 @@ void HistoryWindow::toggle()
     showNearCursor();
 }
 
+bool HistoryWindow::eventFilter(QObject *watched, QEvent *event)
+{
+    if ((watched == m_search || watched == m_list) && event->type() == QEvent::KeyPress) {
+        auto *keyEvent = static_cast<QKeyEvent *>(event);
+        const int key = keyEvent->key();
+
+        if (key == Qt::Key_Escape) {
+            hide();
+            return true;
+        }
+
+        if (key == Qt::Key_Up || key == Qt::Key_Down) {
+            const int count = m_model->rowCount();
+            if (count == 0)
+                return true;
+
+            int row = m_list->currentIndex().isValid() ? m_list->currentIndex().row() : 0;
+            row += key == Qt::Key_Up ? -1 : 1;
+            row = qBound(0, row, count - 1);
+            const QModelIndex index = m_model->index(row, 0);
+            m_list->setCurrentIndex(index);
+            m_list->scrollTo(index);
+            return true;
+        }
+
+        if (key == Qt::Key_Return || key == Qt::Key_Enter) {
+            const Item item = selectedItem();
+            if (item.id > 0)
+                pasteItem(item);
+            return true;
+        }
+    }
+
+    return QWidget::eventFilter(watched, event);
+}
+
 void HistoryWindow::keyPressEvent(QKeyEvent *event)
 {
     if (event->key() == Qt::Key_Escape) {
@@ -154,8 +193,8 @@ void HistoryWindow::keyPressEvent(QKeyEvent *event)
 
 void HistoryWindow::focusOutEvent(QFocusEvent *event)
 {
-    Q_UNUSED(event);
     QWidget::focusOutEvent(event);
+    hide();
 }
 
 void HistoryWindow::onSearchChanged(const QString &text)
@@ -168,10 +207,8 @@ void HistoryWindow::onSearchChanged(const QString &text)
 void HistoryWindow::onActivated(const QModelIndex &index)
 {
     const Item item = m_model->itemAt(index.row());
-    if (item.id > 0) {
-        copyItem(item);
-        hide();
-    }
+    if (item.id > 0)
+        pasteItem(item);
 }
 
 void HistoryWindow::onDoubleClicked(const QModelIndex &index)
@@ -249,6 +286,8 @@ void HistoryWindow::pasteItem(const Item &item)
     if (item.id <= 0)
         return;
     copyItem(item);
-    KeySender::sendKeyPress(Qt::ControlModifier, Qt::Key_V);
     hide();
+    QTimer::singleShot(50, this, []() {
+        KeySender::sendKeyPress(Qt::ControlModifier, Qt::Key_V);
+    });
 }

@@ -123,8 +123,9 @@ void HistoryDelegate::paint(QPainter *painter, const QStyleOptionViewItem &optio
     painter->setRenderHint(QPainter::Antialiasing, true);
 
     const QRect r = option.rect;
-    if (option.state & QStyle::State_Selected)
-        painter->fillRect(r, option.palette.highlight().color().lighter(115));
+    const bool selected = option.state & QStyle::State_Selected;
+    if (selected)
+        painter->fillRect(r, option.palette.highlight());
     else
         painter->fillRect(r, option.palette.base().color());
 
@@ -133,7 +134,10 @@ void HistoryDelegate::paint(QPainter *painter, const QStyleOptionViewItem &optio
     constexpr int x2 = kIconLane + margin + 8;
     const QRect textRect(r.left() + x2, r.top() + 4, r.width() - x2 - 44, kRowHeight - 8);
 
-    const QColor fg = option.palette.color(QPalette::WindowText);
+    const QColor fg = selected ? option.palette.color(QPalette::HighlightedText)
+                               : option.palette.color(QPalette::WindowText);
+    const QColor secondaryFg = selected ? fg : QColor(140, 140, 140);
+    const QColor timestampFg = selected ? fg : timeColor();
 
     if (item.kind == ItemKind::Image) {
         const QString thumb = QDir(m_imagesDir).filePath(item.thumbnailPath);
@@ -202,29 +206,22 @@ void HistoryDelegate::paint(QPainter *painter, const QStyleOptionViewItem &optio
     QString subtitle;
     if (item.kind == ItemKind::Image) {
         title = item.text.isEmpty() ? QStringLiteral("Image") : item.text;
+        subtitle = QStringLiteral("Image");
     } else if (item.kind == ItemKind::Files) {
-        title = QStringLiteral("Files (%1)").arg(item.files.size());
-        subtitle = item.files.isEmpty() ? QString() : item.files.first();
+        title = item.files.isEmpty() ? QStringLiteral("Files") : item.files.first();
+        subtitle = QStringLiteral("Files (%1)").arg(item.files.size());
     } else if (item.format == QLatin1String("json")) {
-        title = QStringLiteral("JSON");
-        subtitle = singleLine(item.text);
+        title = singleLine(item.text);
+        subtitle = QStringLiteral("JSON");
     } else if (item.format.startsWith(QLatin1String("color:"))) {
-        bool okColor = false;
-        const QColor color = TextFormatDetector::parseColor(item.text, &okColor);
-        const QString hex = okColor
-            ? color.name(color.alpha() < 255 ? QColor::HexArgb : QColor::HexRgb)
-            : item.format.mid(6);
-        title = QStringLiteral("Color  ") + hex;
-        QString alpha;
-        if (okColor && color.alpha() < 255)
-            alpha = QStringLiteral(", a=%1").arg(color.alphaF());
-        subtitle = QStringLiteral("rgb(%1, %2, %3)%4").arg(color.red()).arg(color.green()).arg(color.blue()).arg(alpha);
+        title = singleLine(item.text);
+        subtitle = QStringLiteral("Color");
     } else if (item.format == QLatin1String("html")) {
-        title = QStringLiteral("Rich text (HTML)");
-        subtitle = singleLine(item.text);
+        title = singleLine(item.text);
+        subtitle = QStringLiteral("Rich text (HTML)");
     } else {
         title = firstLine(item.text);
-        subtitle = singleLine(secondLine(item.text));
+        subtitle = QStringLiteral("Text");
     }
 
     const int timeWidth = option.fontMetrics.horizontalAdvance(QStringLiteral("00:00"));
@@ -239,13 +236,13 @@ void HistoryDelegate::paint(QPainter *painter, const QStyleOptionViewItem &optio
                       elide(painter->fontMetrics(), title, titleRect.width()));
 
     painter->setFont(option.font);
-    painter->setPen(QColor(140, 140, 140));
+    painter->setPen(secondaryFg);
     painter->drawText(textRect.adjusted(0, textRect.height() / 2, 0, 0),
                       Qt::AlignLeft | Qt::AlignVCenter,
                       elide(painter->fontMetrics(), subtitle, textRect.width() - timeWidth - 4));
 
     painter->setFont(option.font);
-    painter->setPen(timeColor());
+    painter->setPen(timestampFg);
     const QString timeStr = QDateTime::fromMSecsSinceEpoch(item.updatedAt, QTimeZone::systemTimeZone())
                                 .toString(QStringLiteral("HH:mm"));
     painter->drawText(textRect, Qt::AlignRight | Qt::AlignBottom, timeStr);
