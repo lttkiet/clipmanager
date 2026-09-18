@@ -2,3 +2,4 @@ build/
 build-*/
 *.user
 CMakePresets.json
+CMakeUserPresets.json

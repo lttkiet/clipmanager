@@ -31,6 +31,9 @@ HotkeyManager::~HotkeyManager()
 {
     qApp->removeNativeEventFilter(this);
     unregister();
+#if defined(Q_OS_WIN)
+    delete m_hotkeyWindow;
+#endif
 }
 
 bool HotkeyManager::registerHotkey(const Hotkey &hk)
@@ -42,7 +45,7 @@ bool HotkeyManager::registerHotkey(const Hotkey &hk)
 
 #if defined(Q_OS_WIN)
     if (!m_hotkeyWindow) {
-        m_hotkeyWindow = new QWidget(qApp);
+        m_hotkeyWindow = new QWidget;
         m_hotkeyWindow->setObjectName(QStringLiteral("hkey-window"));
         m_hotkeyWindow->winId();
     }

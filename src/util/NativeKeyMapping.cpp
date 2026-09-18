@@ -42,9 +42,9 @@ unsigned short qtKeyToVk(int key)
     default: break;
     }
     if (key >= Qt::Key_0 && key <= Qt::Key_9)
-        return static_cast<unsigned short>(VK_0 + (key - Qt::Key_0));
+        return static_cast<unsigned short>('0' + (key - Qt::Key_0));
     if (key >= Qt::Key_A && key <= Qt::Key_Z)
-        return static_cast<unsigned short>(VK_A + (key - Qt::Key_A));
+        return static_cast<unsigned short>('A' + (key - Qt::Key_A));
     return 0;
 #else
     Q_UNUSED(key);
