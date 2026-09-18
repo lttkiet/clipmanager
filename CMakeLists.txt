@@ -31,6 +31,7 @@ set(CLIPMANAGER_APP_SOURCES
     src/ui/HistoryDelegate.cpp
     src/ui/SettingsDialog.cpp
     src/util/KeySender.cpp
+    src/util/AutoStart.cpp
     src/util/AppPaths.cpp
     src/util/NativeKeyMapping.cpp
     resources/resources.qrc
@@ -48,6 +49,7 @@ set(CLIPMANAGER_APP_HEADERS
     src/ui/HistoryDelegate.h
     src/ui/SettingsDialog.h
     src/util/KeySender.h
+    src/util/AutoStart.h
     src/util/AppPaths.h
     src/util/NativeKeyMapping.h
 )

@@ -5,6 +5,7 @@
 #include "db/Database.h"
 #include "db/Item.h"
 #include "ui/HistoryWindow.h"
+#include "util/AutoStart.h"
 #include "util/AppPaths.h"
 
 #include <QApplication>
@@ -44,6 +45,11 @@ int main(int argc, char *argv[])
         qCritical("Cannot open database in %s", qPrintable(dataDir));
         return 1;
     }
+
+    const bool startOnBoot = db.setting(QStringLiteral("start_on_boot"), QStringLiteral("1"))
+                                 != QLatin1String("0");
+    if (!AutoStart::setEnabled(startOnBoot))
+        qWarning("Unable to update the automatic-start setting.");
 
     ClipboardMonitor monitor(&db);
     HistoryWindow window(&db, db.maxItems());

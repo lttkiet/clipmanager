@@ -1,6 +1,7 @@
 #include "SettingsDialog.h"
 #include "../app/HotkeyParser.h"
 #include "../db/Database.h"
+#include "../util/AutoStart.h"
 
 #include <QCheckBox>
 #include <QDialogButtonBox>
@@ -37,6 +38,9 @@ SettingsDialog::SettingsDialog(Database *db, QWidget *parent)
     m_startHidden = new QCheckBox(QStringLiteral("Start hidden in system tray"), this);
     form->addRow(QString(), m_startHidden);
 
+    m_startOnBoot = new QCheckBox(QStringLiteral("Start ClipManager when I sign in"), this);
+    form->addRow(QString(), m_startOnBoot);
+
     root->addLayout(form);
 
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
@@ -48,7 +52,8 @@ SettingsDialog::SettingsDialog(Database *db, QWidget *parent)
                                  QStringLiteral("Enter a shortcut like Ctrl+Alt+V or F6."));
             return;
         }
-        save();
+        if (!save())
+            return;
         accept();
         emit settingsApplied();
     });
@@ -65,16 +70,26 @@ void SettingsDialog::load()
     m_hotkey->setText(hotkey.isEmpty() ? HotkeyParser::defaultHotkey().toString() : hotkey);
     m_pasteOnEnter->setChecked(m_db ? m_db->setting(QStringLiteral("paste_on_enter"), QStringLiteral("1")) == QLatin1String("1") : true);
     m_startHidden->setChecked(m_db ? m_db->setting(QStringLiteral("start_hidden"), QStringLiteral("1")) == QLatin1String("1") : true);
+    m_startOnBoot->setChecked(m_db ? m_db->setting(QStringLiteral("start_on_boot"), QStringLiteral("1")) == QLatin1String("1") : true);
 }
 
-void SettingsDialog::save()
+bool SettingsDialog::save()
 {
     if (!m_db)
-        return;
+        return false;
+
+    const bool startOnBoot = m_startOnBoot->isChecked();
+    if (!AutoStart::setEnabled(startOnBoot)) {
+        QMessageBox::warning(this, QStringLiteral("Unable to update automatic start"),
+                             QStringLiteral("ClipManager could not update your sign-in startup setting."));
+        return false;
+    }
+
     m_db->setSetting(QStringLiteral("max_items"), QString::number(m_maxItems->value()));
     m_db->setSetting(QStringLiteral("hotkey"), m_hotkey->text().trimmed());
     m_db->setSetting(QStringLiteral("paste_on_enter"), m_pasteOnEnter->isChecked() ? QStringLiteral("1") : QStringLiteral("0"));
     m_db->setSetting(QStringLiteral("start_hidden"), m_startHidden->isChecked() ? QStringLiteral("1") : QStringLiteral("0"));
+    m_db->setSetting(QStringLiteral("start_on_boot"), startOnBoot ? QStringLiteral("1") : QStringLiteral("0"));
 
     const int pins = m_db->pinnedCount();
     if (pins > m_db->maxItems()) {
@@ -85,4 +100,5 @@ void SettingsDialog::save()
                                  .arg(pins)
                                  .arg(m_db->maxItems()));
     }
+    return true;
 }

@@ -18,11 +18,12 @@ signals:
 
 private:
     void load();
-    void save();
+    bool save();
 
     Database *m_db;
     QSpinBox *m_maxItems = nullptr;
     QLineEdit *m_hotkey = nullptr;
     QCheckBox *m_pasteOnEnter = nullptr;
     QCheckBox *m_startHidden = nullptr;
+    QCheckBox *m_startOnBoot = nullptr;
 };
