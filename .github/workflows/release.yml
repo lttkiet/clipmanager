@@ -24,9 +24,12 @@ jobs:
           arch: win64_msvc2022_64
           cache: true
 
+      - name: Initialize MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+
       - name: Configure
         shell: pwsh
-        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCLIPMANAGER_ENABLE_TESTS=OFF -DCMAKE_PREFIX_PATH="$env:Qt6_DIR"
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCLIPMANAGER_ENABLE_TESTS=OFF -DCMAKE_PREFIX_PATH="$env:Qt6_DIR" -DCMAKE_CXX_COMPILER=cl
 
       - name: Build
         run: cmake --build build --parallel

@@ -35,9 +35,18 @@ jobs:
           arch: ${{ matrix.qt_arch }}
           cache: true
 
-      - name: Configure
+      - name: Initialize MSVC
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Configure Windows
+        if: runner.os == 'Windows'
         shell: pwsh
-        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCLIPMANAGER_ENABLE_TESTS=OFF -DCMAKE_PREFIX_PATH="$env:Qt6_DIR"
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCLIPMANAGER_ENABLE_TESTS=OFF -DCMAKE_PREFIX_PATH="$env:Qt6_DIR" -DCMAKE_CXX_COMPILER=cl
+
+      - name: Configure Linux
+        if: runner.os == 'Linux'
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCLIPMANAGER_ENABLE_TESTS=OFF -DCMAKE_PREFIX_PATH="$Qt6_DIR"
 
       - name: Build
         run: cmake --build build --parallel
