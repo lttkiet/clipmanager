@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=ClipManager
+Comment=System tray clipboard history manager
+Exec=clipmanager
+Icon=clipmanager
+Categories=Utility;
+Terminal=false

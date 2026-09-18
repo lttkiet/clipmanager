@@ -46,9 +46,43 @@ jobs:
           name: clipmanager-windows-x64
           path: dist/clipmanager-windows-x64.zip
 
+  ubuntu:
+    name: Ubuntu Debian package
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: sudo apt-get update && sudo apt-get install --yes cmake ninja-build pkg-config qt6-base-dev qt6-svg-dev libx11-dev libxtst-dev dpkg-dev
+
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCLIPMANAGER_ENABLE_TESTS=OFF -DCPACK_PACKAGE_VERSION="${GITHUB_REF_NAME#v}"
+
+      - name: Build and package
+        run: cmake --build build --parallel && cpack --config build/CPackConfig.cmake --package-directory dist
+
+      - name: Upload release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: clipmanager-ubuntu-deb
+          path: dist/*.deb
+
+  publish:
+    name: Publish GitHub release
+    needs: [windows, ubuntu]
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
       - name: Publish GitHub release
-        if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
-          files: dist/clipmanager-windows-x64.zip
+          files: dist/*

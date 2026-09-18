@@ -12,23 +12,10 @@ A cross-platform (Windows / Linux) system-tray clipboard manager written in C++ 
   - **JSON** — validates, pretty-prints, and shows a preview
   - **Colors** — `#hex`, `rgb()/rgba()`, `hsl()/hsla()`, named colors → swatch preview + normalized form
   - **Rich HTML** — extracts and stores the plain text alongside the original HTML
-- Click an item to copy it back to the clipboard; Enter / double-click copies **and** pastes it via simulated **Ctrl+V**
+- Click an item, press **Enter**, or double-click to paste it into the previously active app
+- Navigate the popup with **Up**/**Down**; press **Escape** or click outside it to close it
 - Pin (never evicted) and delete controls per row
 - Single-instance guard, starts hidden in the tray
-
-## Layout
-
-```
-src/
-  main.cpp             app bootstrap, single-instance lock, wiring
-  db/                  Item + SQLite layer (QUERY schema below)
-  format/              format detection: JSON, colors, rich-HTML -> plain
-  app/                 ClipboardMonitor, TrayController, HotkeyManager
-  ui/                  HistoryWindow + delegate/model, SettingsDialog
-  util/                AppPaths, KeySender + native key mapping
-tests/                 headless unit tests (format, db, monitor pipeline)
-resources/             tray icon
-```
 
 ### SQLite schema (stored at the platform app-data dir)
 
@@ -50,13 +37,13 @@ Requires **CMake ≥ 3.21**, **ninja** (optional) and **Qt 6** (`Core`, `Gui`,
 
 ### Linux
 
-Set `CMAKE_PREFIX_PATH` to your Qt installation (this repo's dev preset points
-at a conda Qt), then:
+Install Qt 6 development packages, X11 headers, and (optionally) XTEST, then
+configure and build:
 
 ```sh
-cmake -S . -B build -G Ninja -DCMAKE_PREFIX_PATH=/path/to/qt
+sudo apt install cmake ninja-build pkg-config qt6-base-dev qt6-svg-dev libx11-dev libxtst-dev
+cmake -S . -B build -G Ninja
 cmake --build build
-QT_QPA_PLATFORM=offscreen ./build/clipmanager_tests   # headless tests
 
 ./build/clipmanager                                   # tray app
 ```
@@ -64,17 +51,19 @@ QT_QPA_PLATFORM=offscreen ./build/clipmanager_tests   # headless tests
 Paste simulation (`Ctrl+V` injection) uses XTEST and is auto-detected; on
 machines without XTEST headers/libs it degrades to copy-only.
 
-### Windows (MSVC)
+### Windows
 
-```sh
-cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DCMAKE_PREFIX_PATH=C:\Qt\6.x\msvc2022_64
-cmake --build build --config Release
+Build with an MSVC-matched Qt installation:
+
+```powershell
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=C:\Qt\6.x\msvc2022_64
+cmake --build build --parallel
 ```
 
-Deploy with the Qt tool:
+Create a portable runtime directory with Qt and compiler DLLs:
 
-```sh
-windeployqt --release build\Release\clipmanager.exe
+```powershell
+windeployqt --release --compiler-runtime --no-translations build\clipmanager.exe
 ```
 
 ## Platform notes / limitations
@@ -94,5 +83,4 @@ windeployqt --release build\Release\clipmanager.exe
 
 ## Configuration
 
-Settings are stored in the SQLite `settings` table (via the `Settings` tray
-dialog): `max_items`, `hotkey`, `paste_on_enter`, `start_hidden`.
+Settings are stored in the SQLite `settings` table through the tray dialog.

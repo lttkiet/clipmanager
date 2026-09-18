@@ -55,6 +55,14 @@ set(CLIPMANAGER_APP_HEADERS
 qt_add_executable(clipmanager WIN32 ${CLIPMANAGER_APP_SOURCES})
 target_link_libraries(clipmanager PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Sql Qt6::Svg)
 
+include(GNUInstallDirs)
+install(TARGETS clipmanager RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+install(FILES resources/icon.svg
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps
+        RENAME clipmanager.svg)
+install(FILES resources/clipmanager.desktop
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+
 if(WIN32)
     target_link_libraries(clipmanager PRIVATE user32 shell32)
     target_compile_definitions(clipmanager PRIVATE _WIN32_WINNT=0x0601 NOMINMAX)
@@ -98,3 +106,13 @@ if(CLIPMANAGER_ENABLE_TESTS)
     set_tests_properties(clipmanager_tests PROPERTIES
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endif()
+
+set(CPACK_PACKAGE_NAME "clipmanager")
+set(CPACK_PACKAGE_VENDOR "ClipManager")
+set(CPACK_PACKAGE_CONTACT "ClipManager maintainers")
+if(NOT DEFINED CPACK_PACKAGE_VERSION)
+    set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
+endif()
+set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
+set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
+include(CPack)
