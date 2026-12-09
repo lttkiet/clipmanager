@@ -15,6 +15,7 @@ public:
 
     void setItems(const QVector<Item> &items);
     void setFilter(const QString &filter);
+    void setPinnedOnly(bool pinnedOnly);
 
     int rowCount(const QModelIndex &parent = QModelIndex()) const override;
     QVariant data(const QModelIndex &index, int role) const override;
@@ -29,4 +30,5 @@ private:
     QVector<Item> m_all;
     QVector<Item> m_visible;
     QString m_filter;
+    bool m_pinnedOnly = false;
 };

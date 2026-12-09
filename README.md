@@ -17,6 +17,15 @@ A cross-platform (Windows / Linux) system-tray clipboard manager written in C++ 
 - Pin (never evicted) and delete controls per row
 - Single-instance guard, starts hidden in the tray
 
+## Using clipboard history
+
+- Search text, file paths, or formats such as `json`. Use **Pinned only** to narrow the list; **Reset filters** restores all items when a search has no matches.
+- Pinned items appear in their own section above recent copies. Search and filter choices stay in place when you reopen the popup.
+- Use **Up/Down** to select, **Enter** to paste, **Ctrl+C** to copy without pasting, **Ctrl+P** to pin or unpin, **Ctrl+F** to focus search, and **Escape** to close.
+- Hover over or select a row to reveal its pin and delete controls. **Delete** removes a selected item when the list has keyboard focus, after confirmation.
+- Open **Settings** from the tray menu to change history limits, the global shortcut, Enter behavior, and startup preferences. Turn off **Paste when I press Enter** for copy-only Enter behavior. Clicking an item still pastes it.
+- Clearing unpinned history requires confirmation and keeps pinned items.
+
 ### SQLite schema (stored at the platform app-data dir)
 
 ```sql

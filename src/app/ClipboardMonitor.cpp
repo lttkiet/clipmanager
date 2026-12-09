@@ -86,8 +86,7 @@ void ClipboardMonitor::capture()
     if (text.isEmpty() && !html.isEmpty())
         text = TextFormatDetector::extractPlainFromHtml(html);
 
-    const QString trimmed = text.trimmed();
-    if (trimmed.isEmpty() && html.isEmpty())
+    if (text.isEmpty() && html.isEmpty())
         return;
 
     Item item = captureText(text, html);
@@ -158,19 +157,16 @@ Item ClipboardMonitor::captureText(const QString &text, const QString &html)
     item.createdAt = QDateTime::currentMSecsSinceEpoch();
     item.updatedAt = item.createdAt;
 
-    const QString plain = text.trimmed();
-    const DetectedFormat detected = TextFormatDetector::detect(plain);
+    const DetectedFormat detected = TextFormatDetector::detect(text);
 
-    item.text = plain;
+    item.text = text;
     item.html = html.trimmed().isEmpty() ? QString() : html.trimmed();
-    item.contentHash = textHash(detected.plainText, item.html);
+    item.contentHash = textHash(text, item.html);
 
     if (detected.type == DetectedFormat::Json) {
         item.format = QStringLiteral("json");
-        item.text = plain;
     } else if (detected.type == DetectedFormat::Color) {
         item.format = detected.formatTag;
-        item.text = detected.plainText;
     } else if (!item.html.isEmpty()) {
         item.format = QStringLiteral("html");
     } else {

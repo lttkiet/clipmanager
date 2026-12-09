@@ -10,6 +10,7 @@ struct HWND__;
 using HWND = HWND__ *;
 #elif defined(CLIPMANAGER_X11)
 typedef struct _XDisplay Display;
+class QSocketNotifier;
 #endif
 
 class HotkeyManager : public QObject, public QAbstractNativeEventFilter
@@ -38,6 +39,8 @@ private:
     QWidget *m_hotkeyWindow = nullptr;
 #elif defined(CLIPMANAGER_X11)
     struct _XDisplay *m_dpy = nullptr;
+    QSocketNotifier *m_notifier = nullptr;
+    void processX11Events();
     unsigned char m_keycode = 0;
     unsigned int m_baseMask = 0;
     void unregisterX11();

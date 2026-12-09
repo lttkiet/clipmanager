@@ -86,8 +86,8 @@ bool HotkeyParser::parse(const QString &spec, Hotkey *out)
 
     if (last.length() == 1) {
         const QChar c = last.at(0);
-        if (c.isLetter() && c.isUpper()) {
-            hk.key = Qt::Key_A + (c.unicode() - 'A');
+        if (c.toUpper() >= QLatin1Char('A') && c.toUpper() <= QLatin1Char('Z')) {
+            hk.key = Qt::Key_A + (c.toUpper().unicode() - 'A');
             *out = hk;
             return true;
         }

@@ -14,7 +14,7 @@
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
 #include <X11/keysym.h>
-#include <xcb/xcb.h>
+#include <QSocketNotifier>
 #endif
 
 namespace {
@@ -38,10 +38,11 @@ HotkeyManager::~HotkeyManager()
 
 bool HotkeyManager::registerHotkey(const Hotkey &hk)
 {
+    if (!hk.isValid() || (hk.modifiers == Qt::NoModifier
+                         && (hk.key < Qt::Key_F1 || hk.key > Qt::Key_F35)))
+        return false;
     unregister();
     m_hotkey = hk;
-    if (!hk.isValid() || hk.modifiers == Qt::NoModifier)
-        return false;
 
 #if defined(Q_OS_WIN)
     if (!m_hotkeyWindow) {
@@ -85,15 +86,20 @@ bool HotkeyManager::registerHotkey(const Hotkey &hk)
     const unsigned long sym = NativeKeyMapping::qtKeyToKeysym(hk.key);
     m_keycode = sym ? XKeysymToKeycode(dpy, static_cast<KeySym>(sym)) : 0;
     m_baseMask = NativeKeyMapping::modifiersToX11Mask(hk.modifiers);
-    if (!m_keycode || m_baseMask == 0) {
+    if (!m_keycode) {
         unregisterX11();
         return false;
     }
 
     const Window root = DefaultRootWindow(dpy);
 
-    // XGrabKey reports collisions asynchronously; swallow the error.
-    XSetErrorHandler(+[](Display *, XErrorEvent *) -> int { return 0; });
+    // XGrabKey reports collisions asynchronously; detect them before accepting.
+    static bool grabFailed;
+    grabFailed = false;
+    const auto previousHandler = XSetErrorHandler(+[](Display *, XErrorEvent *) -> int {
+        grabFailed = true;
+        return 0;
+    });
 
     constexpr unsigned int locks[3] = { LockMask, Mod2Mask, Mod5Mask };
     for (unsigned int subset = 0; subset < 8; ++subset) {
@@ -104,8 +110,15 @@ bool HotkeyManager::registerHotkey(const Hotkey &hk)
         XGrabKey(dpy, m_keycode, m_baseMask | lockBits, root, True, GrabModeAsync, GrabModeAsync);
     }
     XSync(dpy, False);
-    XSetErrorHandler(nullptr);
+    XSetErrorHandler(previousHandler);
+    if (grabFailed) {
+        unregisterX11();
+        m_hotkey = Hotkey{};
+        return false;
+    }
 
+    m_notifier = new QSocketNotifier(ConnectionNumber(dpy), QSocketNotifier::Read, this);
+    connect(m_notifier, &QSocketNotifier::activated, this, [this]() { processX11Events(); });
     m_registered = true;
     return true;
 
@@ -130,8 +143,10 @@ void HotkeyManager::unregister()
 #if defined(CLIPMANAGER_X11)
 void HotkeyManager::unregisterX11()
 {
+    delete m_notifier;
+    m_notifier = nullptr;
     if (m_dpy) {
-        if (m_keycode && m_baseMask) {
+        if (m_keycode) {
             const Window root = DefaultRootWindow(m_dpy);
             constexpr unsigned int locks[3] = { LockMask, Mod2Mask, Mod5Mask };
             for (unsigned int subset = 0; subset < 8; ++subset) {
@@ -155,6 +170,7 @@ bool HotkeyManager::nativeEventFilter(const QByteArray &eventType, void *message
 {
     Q_UNUSED(eventType);
     Q_UNUSED(result);
+    Q_UNUSED(message);
 
 #if defined(Q_OS_WIN)
     if (!m_registered)
@@ -164,25 +180,22 @@ bool HotkeyManager::nativeEventFilter(const QByteArray &eventType, void *message
         emit activated();
         return true;
     }
-#elif defined(CLIPMANAGER_X11)
-    if (!m_registered || !m_dpy)
-        return false;
-    auto *ev = static_cast<xcb_generic_event_t *>(message);
-    const int rtype = ev->response_type & ~0x80;
-    if (rtype != XCB_KEY_PRESS)
-        return false;
-    auto *kp = reinterpret_cast<xcb_key_press_event_t *>(ev);
-    if (kp->detail != m_keycode)
-        return false;
-    const unsigned int lockMask = LockMask | Mod2Mask | Mod5Mask;
-    const unsigned int state = kp->state;
-    if ((state & m_baseMask) != m_baseMask)
-        return false;
-    if ((state & ~(m_baseMask | lockMask)) != 0)
-        return false;
-    emit activated();
-    return true;
 #endif
 
     return false;
 }
+
+#if defined(CLIPMANAGER_X11)
+void HotkeyManager::processX11Events()
+{
+    while (m_dpy && XPending(m_dpy)) {
+        XEvent event;
+        XNextEvent(m_dpy, &event);
+        if (event.type != KeyPress || event.xkey.keycode != m_keycode)
+            continue;
+        const unsigned int lockMask = LockMask | Mod2Mask | Mod5Mask;
+        if ((event.xkey.state & ~lockMask) == m_baseMask)
+            emit activated();
+    }
+}
+#endif

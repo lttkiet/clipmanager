@@ -41,8 +41,8 @@ bool KeySender::sendKeyPress(Qt::KeyboardModifiers modifiers, int qtKey)
     Display *dpy = XOpenDisplay(nullptr);
     if (!dpy)
         return false;
-    int eventBase, errorBase;
-    if (!XTestQueryExtension(dpy, &eventBase, &errorBase, nullptr, nullptr)) {
+    int eventBase, errorBase, majorVersion, minorVersion;
+    if (!XTestQueryExtension(dpy, &eventBase, &errorBase, &majorVersion, &minorVersion)) {
         XCloseDisplay(dpy);
         return false;
     }

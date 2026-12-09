@@ -152,6 +152,30 @@ void testPause()
     CHECK(db.count() == 0);
 }
 
+void testWhitespacePreserved()
+{
+    QTemporaryDir dir;
+    Database db(dir.path());
+    CHECK(db.open());
+    QClipboard *cb = resetClipboard();
+    ClipboardMonitor monitor(&db);
+    monitor.start();
+    const QStringList payloads = {
+        QStringLiteral("    indented text  \n"), QStringLiteral(" \t\n"),
+        QStringLiteral(" #f00 \n"), QStringLiteral(" {\"a\":1} \n"),
+        QStringLiteral("indented text")
+    };
+    for (const QString &text : payloads) {
+        cb->setText(text);
+        pumpEvents();
+        bool found = false;
+        for (const Item &item : db.list())
+            found = found || item.text == text;
+        CHECK(found);
+    }
+    CHECK(db.count() == payloads.size());
+}
+
 int runMonitorTests()
 {
     std::printf("== monitor ==\n");
@@ -160,5 +184,6 @@ int runMonitorTests()
     testImageCapture();
     testFilesCapture();
     testPause();
+    testWhitespacePreserved();
     return g_failures;
 }

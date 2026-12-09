@@ -8,6 +8,10 @@ class QLineEdit;
 class QListView;
 class QMenu;
 class Database;
+class QLabel;
+class QToolButton;
+class QStackedWidget;
+class QPushButton;
 class HistoryDelegate;
 
 class HistoryWindow : public QWidget
@@ -29,7 +33,6 @@ protected:
 private slots:
     void onSearchChanged(const QString &text);
     void onActivated(const QModelIndex &index);
-    void onDoubleClicked(const QModelIndex &index);
     void onPinToggled(qint64 id);
     void onDeleteRequested(qint64 id);
 
@@ -37,6 +40,9 @@ private:
     void buildUi();
     void copyItem(const Item &item) const;
     void pasteItem(const Item &item);
+    void activateSelectedItem();
+    void updateListState();
+    void clearUnpinnedHistory();
     Item selectedItem() const;
 
     Database *m_db;
@@ -44,4 +50,12 @@ private:
     HistoryDelegate *m_delegate = nullptr;
     QListView *m_list = nullptr;
     QLineEdit *m_search = nullptr;
+    QLabel *m_count = nullptr;
+    QLabel *m_emptyTitle = nullptr;
+    QLabel *m_emptyDescription = nullptr;
+    QLabel *m_keyboardHint = nullptr;
+    QToolButton *m_pinnedOnly = nullptr;
+    QStackedWidget *m_content = nullptr;
+    QWidget *m_empty = nullptr;
+    QPushButton *m_resetSearch = nullptr;
 };

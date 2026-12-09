@@ -9,6 +9,8 @@
 #include <QFile>
 #include <QFont>
 #include <QFontMetrics>
+#include <QHelpEvent>
+#include <QToolTip>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
@@ -24,9 +26,20 @@ QColor accentColor()
     return QColor(42, 157, 143);
 }
 
-QColor timeColor()
+QString sectionTitle(const QModelIndex &index)
 {
-    return QColor(160, 160, 160);
+    const Item item = index.data(HistoryModel::ItemRole).value<Item>();
+    if (index.row() == 0)
+        return item.pinned ? QStringLiteral("Pinned") : QStringLiteral("Recent");
+    const Item previous = index.siblingAtRow(index.row() - 1).data(HistoryModel::ItemRole).value<Item>();
+    return previous.pinned != item.pinned ? QStringLiteral("Recent") : QString();
+}
+
+constexpr int kSectionHeight = 28;
+
+QRect rowRect(const QStyleOptionViewItem &option, const QModelIndex &index)
+{
+    return option.rect.adjusted(0, sectionTitle(index).isEmpty() ? 0 : kSectionHeight, 0, 0);
 }
 
 QString singleLine(const QString &text)
@@ -43,29 +56,16 @@ QString firstLine(const QString &text)
     return nl < 0 ? t : t.left(nl);
 }
 
-QString secondLine(const QString &text)
-{
-    const QString t = text.trimmed();
-    const int nl = t.indexOf(QLatin1Char('\n'));
-    if (nl < 0)
-        return QString();
-    const QString rest = t.mid(nl + 1).trimmed();
-    if (rest.isEmpty())
-        return QString();
-    const int nl2 = rest.indexOf(QLatin1Char('\n'));
-    return nl2 < 0 ? rest : rest.left(nl2);
-}
-
 QString elide(const QFontMetrics &fm, const QString &text, int width)
 {
     return fm.elidedText(text, Qt::ElideRight, qMax(10, width));
 }
 
-void drawPin(QPainter *p, const QRect &r, bool active)
+void drawPin(QPainter *p, const QRect &r, bool active, const QColor &foreground)
 {
     p->save();
     p->setRenderHint(QPainter::Antialiasing, true);
-    const QColor color = active ? accentColor() : QColor(170, 170, 170);
+    const QColor color = foreground;
     const QPoint head(r.center() + QPoint(0, -3));
     p->setPen(Qt::NoPen);
     p->setBrush(color);
@@ -80,21 +80,21 @@ void drawPin(QPainter *p, const QRect &r, bool active)
     p->drawPath(body);
 
     if (!active) {
-        p->setPen(QPen(QColor(210, 210, 210), 1));
+        p->setPen(QPen(foreground, 1));
         p->setBrush(Qt::NoBrush);
         p->drawRect(r.adjusted(0, 0, -1, -1));
     }
     p->restore();
 }
 
-void drawDelete(QPainter *p, const QRect &r)
+void drawDelete(QPainter *p, const QRect &r, const QColor &foreground)
 {
     p->save();
     p->setRenderHint(QPainter::Antialiasing, true);
-    p->setPen(QPen(QColor(190, 190, 190), 1.2));
+    p->setPen(QPen(foreground, 1.2));
     p->setBrush(Qt::NoBrush);
     p->drawEllipse(r.adjusted(0, 0, -1, -1));
-    p->setPen(QPen(QColor(150, 150, 150), 1.6, Qt::SolidLine, Qt::RoundCap));
+    p->setPen(QPen(foreground, 1.6, Qt::SolidLine, Qt::RoundCap));
     p->drawLine(r.topLeft() + QPoint(6, 6), r.bottomRight() + QPoint(-6, -6));
     p->drawLine(r.topRight() + QPoint(-6, 6), r.bottomLeft() + QPoint(6, -6));
     p->restore();
@@ -108,9 +108,9 @@ HistoryDelegate::HistoryDelegate(const QString &imagesDir, QObject *parent)
 {
 }
 
-QSize HistoryDelegate::sizeHint(const QStyleOptionViewItem &, const QModelIndex &) const
+QSize HistoryDelegate::sizeHint(const QStyleOptionViewItem &, const QModelIndex &index) const
 {
-    return QSize(0, kRowHeight);
+    return QSize(0, kRowHeight + (sectionTitle(index).isEmpty() ? 0 : kSectionHeight));
 }
 
 void HistoryDelegate::paint(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const
@@ -122,7 +122,17 @@ void HistoryDelegate::paint(QPainter *painter, const QStyleOptionViewItem &optio
     painter->save();
     painter->setRenderHint(QPainter::Antialiasing, true);
 
-    const QRect r = option.rect;
+    const QRect r = rowRect(option, index);
+    const QString section = sectionTitle(index);
+    if (!section.isEmpty()) {
+        const QRect heading(option.rect.left(), option.rect.top(), option.rect.width(), kSectionHeight);
+        painter->fillRect(heading, option.palette.window());
+        painter->setPen(option.palette.color(QPalette::WindowText));
+        QFont font = option.font;
+        font.setBold(true);
+        painter->setFont(font);
+        painter->drawText(heading.adjusted(8, 0, 0, 0), Qt::AlignVCenter, section);
+    }
     const bool selected = option.state & QStyle::State_Selected;
     if (selected)
         painter->fillRect(r, option.palette.highlight());
@@ -136,8 +146,8 @@ void HistoryDelegate::paint(QPainter *painter, const QStyleOptionViewItem &optio
 
     const QColor fg = selected ? option.palette.color(QPalette::HighlightedText)
                                : option.palette.color(QPalette::WindowText);
-    const QColor secondaryFg = selected ? fg : QColor(140, 140, 140);
-    const QColor timestampFg = selected ? fg : timeColor();
+    const QColor secondaryFg = fg;
+    const QColor timestampFg = fg;
 
     if (item.kind == ItemKind::Image) {
         const QString thumb = QDir(m_imagesDir).filePath(item.thumbnailPath);
@@ -157,14 +167,9 @@ void HistoryDelegate::paint(QPainter *painter, const QStyleOptionViewItem &optio
         }
     } else if (item.kind == ItemKind::Files) {
         painter->setPen(Qt::NoPen);
-        painter->setBrush(accentColor().lighter(150));
-        QPainterPath folder;
-        folder.moveTo(iconLane.left(), iconLane.top() + 8);
-        folder.lineTo(iconLane.left(), iconLane.bottom() - 8);
-        folder.lineTo(iconLane.right(), iconLane.bottom() - 8);
-        folder.lineTo(iconLane.right(), iconLane.top());
-        folder.closeSubpath();
-        painter->drawPath(folder);
+        painter->setBrush(accentColor());
+        painter->drawRoundedRect(iconLane.adjusted(2, 10, -2, -10), 4, 4);
+        painter->drawRoundedRect(QRect(iconLane.left() + 2, iconLane.top() + 5, 24, 14), 3, 3);
     } else if (item.format.startsWith(QLatin1String("color:"))) {
         bool ok = false;
         QColor color = TextFormatDetector::parseColor(item.text, &ok);
@@ -177,29 +182,22 @@ void HistoryDelegate::paint(QPainter *painter, const QStyleOptionViewItem &optio
         painter->drawRoundedRect(iconLane.adjusted(0, 0, -1, -1), 4, 4);
     } else {
         QString badge = QStringLiteral("T");
-        QColor badgeBg(205, 205, 205);
         if (item.format == QLatin1String("json")) {
             badge = QStringLiteral("{}");
-            badgeBg = QColor(247, 201, 93);
         } else if (item.format == QLatin1String("html")) {
             badge = QStringLiteral("<H>");
-            badgeBg = QColor(147, 183, 226);
         }
         QFont badgeFont = option.font;
         badgeFont.setPixelSize(11);
         badgeFont.setBold(true);
-        const QFontMetrics bfm(badgeFont);
-        const QRect badgeRect = bfm.boundingRect(badge).adjusted(-5, -2, 5, 3);
-
+        const QRect badgeRect = iconLane.adjusted(8, 10, -8, -10);
         painter->setFont(badgeFont);
-        painter->setPen(QPen(QColor(60, 60, 60), 1));
-        painter->setBrush(badgeBg);
-        painter->drawRoundedRect(badgeRect.translated(iconLane.left() + 4,
-                                                      iconLane.top() + iconLane.height() - badgeRect.height() - 2),
-                                 3, 3);
-        painter->drawText(badgeRect.translated(iconLane.left() + 4,
-                                               iconLane.top() + iconLane.height() - badgeRect.height() - 2),
-                          Qt::AlignCenter, badge);
+        painter->setPen(Qt::NoPen);
+        painter->setBrush(option.palette.alternateBase());
+        painter->drawRoundedRect(badgeRect, 5, 5);
+        painter->setPen(option.palette.color(QPalette::Text));
+        painter->drawText(badgeRect, Qt::AlignCenter, badge);
+
     }
 
     QString title;
@@ -226,6 +224,7 @@ void HistoryDelegate::paint(QPainter *painter, const QStyleOptionViewItem &optio
 
     const int timeWidth = option.fontMetrics.horizontalAdvance(QStringLiteral("00:00"));
     const QRect titleRect = textRect.adjusted(0, 0, -timeWidth - 6, 0);
+    if (item.pinned) subtitle.prepend(QStringLiteral("Pinned · "));
 
     QFont titleFont = option.font;
     titleFont.setWeight(QFont::DemiBold);
@@ -247,10 +246,12 @@ void HistoryDelegate::paint(QPainter *painter, const QStyleOptionViewItem &optio
                                 .toString(QStringLiteral("HH:mm"));
     painter->drawText(textRect, Qt::AlignRight | Qt::AlignBottom, timeStr);
 
-    drawPin(painter, QRect(r.right() - 26, r.top() + 5, 18, 18), item.pinned);
-    drawDelete(painter, QRect(r.right() - 26, r.top() + 30, 18, 18));
+    if (selected || (option.state & QStyle::State_MouseOver)) {
+        drawPin(painter, QRect(r.right() - 30, r.top() + 5, 24, 24), item.pinned, fg);
+        drawDelete(painter, QRect(r.right() - 30, r.top() + 35, 24, 24), fg);
+    }
 
-    painter->setPen(QPen(QColor(235, 235, 235), 1));
+    painter->setPen(QPen(option.palette.color(QPalette::Mid), 1));
     painter->drawLine(r.left() + 4, r.bottom() - 1, r.right() - 4, r.bottom() - 1);
 
     painter->restore();
@@ -267,9 +268,9 @@ bool HistoryDelegate::editorEvent(QEvent *event, QAbstractItemModel *model, cons
         return false;
 
     const Item item = index.data(HistoryModel::ItemRole).value<Item>();
-    const QRect r = option.rect;
-    const QRect pinRect(r.right() - 26, r.top() + 5, 18, 18);
-    const QRect delRect(r.right() - 26, r.top() + 30, 18, 18);
+    const QRect r = rowRect(option, index);
+    const QRect pinRect(r.right() - 30, r.top() + 5, 24, 24);
+    const QRect delRect(r.right() - 30, r.top() + 35, 24, 24);
 
     if (pinRect.contains(me->pos())) {
         emit pinToggled(item.id);
@@ -280,4 +281,21 @@ bool HistoryDelegate::editorEvent(QEvent *event, QAbstractItemModel *model, cons
         return true;
     }
     return false;
+}
+
+bool HistoryDelegate::helpEvent(QHelpEvent *event, QAbstractItemView *view,
+                               const QStyleOptionViewItem &option, const QModelIndex &index)
+{
+    const QRect r = rowRect(option, index);
+    const Item item = index.data(HistoryModel::ItemRole).value<Item>();
+    QString hint;
+    if (QRect(r.right() - 30, r.top() + 5, 24, 24).contains(event->pos()))
+        hint = item.pinned ? QStringLiteral("Unpin (Ctrl+P)") : QStringLiteral("Pin (Ctrl+P)");
+    else if (QRect(r.right() - 30, r.top() + 35, 24, 24).contains(event->pos()))
+        hint = QStringLiteral("Delete item (Delete)");
+    if (!hint.isEmpty()) {
+        QToolTip::showText(event->globalPos(), hint);
+        return true;
+    }
+    return QStyledItemDelegate::helpEvent(event, view, option, index);
 }

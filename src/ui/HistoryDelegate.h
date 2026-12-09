@@ -14,7 +14,10 @@ public:
     bool editorEvent(QEvent *event, QAbstractItemModel *model, const QStyleOptionViewItem &option,
                      const QModelIndex &index) override;
 
-    static constexpr int kRowHeight = 60;
+    bool helpEvent(QHelpEvent *event, QAbstractItemView *view, const QStyleOptionViewItem &option,
+                   const QModelIndex &index) override;
+
+    static constexpr int kRowHeight = 68;
     static constexpr int kIconLane = 54;
 
 signals:

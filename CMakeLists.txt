@@ -89,6 +89,8 @@ elseif(UNIX AND NOT APPLE)
             message(WARNING "XTEST not found - paste simulation disabled")
             target_compile_definitions(clipmanager PRIVATE CLIPMANAGER_NO_PASTE_SIM=1)
         endif()
+    else()
+        target_compile_definitions(clipmanager PRIVATE CLIPMANAGER_NO_PASTE_SIM=1)
     endif()
     target_compile_definitions(clipmanager PRIVATE CLIPMANAGER_X11=1)
 endif()
@@ -104,6 +106,33 @@ if(CLIPMANAGER_ENABLE_TESTS)
     if(WIN32)
         target_link_libraries(clipmanager_tests PRIVATE user32)
     endif()
+    add_executable(clipmanager_history_tests
+        ${CLIPMANAGER_COMMON_SOURCES}
+        src/ui/HistoryWindow.cpp src/ui/HistoryModel.cpp src/ui/HistoryDelegate.cpp
+        src/ui/SettingsDialog.cpp src/app/HotkeyParser.cpp tests/test_history.cpp)
+    target_include_directories(clipmanager_history_tests PRIVATE src)
+    target_link_libraries(clipmanager_history_tests PRIVATE Qt6::Widgets Qt6::Sql)
+    add_test(NAME clipmanager_history_tests COMMAND clipmanager_history_tests)
+    set_tests_properties(clipmanager_history_tests PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+    if(UNIX AND NOT APPLE AND CLIPMANAGER_ENABLE_PASTE_SIM AND XTST_INCLUDE_DIR AND XTST_LIBRARY)
+        add_executable(clipmanager_x11_tests
+            src/app/HotkeyManager.cpp src/app/HotkeyParser.cpp
+            src/util/KeySender.cpp src/util/NativeKeyMapping.cpp tests/test_x11.cpp)
+        target_include_directories(clipmanager_x11_tests PRIVATE src ${X11_INCLUDE_DIR} ${XTST_INCLUDE_DIR})
+        target_compile_definitions(clipmanager_x11_tests PRIVATE CLIPMANAGER_X11=1)
+        target_link_libraries(clipmanager_x11_tests PRIVATE Qt6::Widgets ${X11_LIBRARIES} ${XTST_LIBRARY})
+        find_package(Python3 QUIET COMPONENTS Interpreter)
+        find_program(XVFB_EXECUTABLE Xvfb)
+        if(Python3_Interpreter_FOUND AND XVFB_EXECUTABLE)
+            add_test(NAME clipmanager_x11_tests COMMAND ${Python3_EXECUTABLE}
+                ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_x11.py ${XVFB_EXECUTABLE}
+                $<TARGET_FILE:clipmanager_x11_tests>)
+            set_tests_properties(clipmanager_x11_tests PROPERTIES TIMEOUT 30)
+        endif()
+    endif()
+
     add_test(NAME clipmanager_tests COMMAND clipmanager_tests)
     set_tests_properties(clipmanager_tests PROPERTIES
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
